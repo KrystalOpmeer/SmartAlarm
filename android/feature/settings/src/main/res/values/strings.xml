@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_data_heading">Your data</string>
+    <string name="settings_export">Export my data</string>
+    <string name="settings_exported">Data exported</string>
+    <string name="settings_export_failed">Export failed. Nothing was changed.</string>
+    <string name="settings_delete_all">Delete all my data</string>
+    <string name="settings_delete_confirm_title">Delete all data?</string>
+    <string name="settings_delete_confirm_text">All alarms and their history are deleted from this phone, and no alarm will ring. This cannot be undone. The app restarts afterwards.</string>
+    <string name="settings_delete_confirm">Delete everything</string>
+    <string name="settings_cancel">Cancel</string>
+</resources>
