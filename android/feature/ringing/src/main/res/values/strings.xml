@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ringing_default_label">Alarm</string>
+    <string name="ringing_snooze">Snooze for %1$d min</string>
+    <string name="ringing_dismiss">Dismiss</string>
+</resources>

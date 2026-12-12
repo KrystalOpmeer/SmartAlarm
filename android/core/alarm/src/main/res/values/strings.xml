@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarm_channel_name">Ringing alarms</string>
+    <string name="alarm_channel_description">Shows the alarm that is ringing now, with snooze and dismiss.</string>
+    <string name="alarm_default_title">Alarm</string>
+    <string name="alarm_ringing_text">Ringing now</string>
+    <string name="alarm_action_snooze">Snooze</string>
+    <string name="alarm_action_dismiss">Dismiss</string>
+</resources>
