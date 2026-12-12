@@ -1,0 +1,28 @@
+# Built on detekt's default config (buildUponDefaultConfig = true). Only deliberate changes are listed here.
+naming:
+  FunctionNaming:
+    # Compose functions are PascalCase.
+    ignoreAnnotated: ['Composable']
+complexity:
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+    allowedConstructorParameters: 12
+  LongMethod:
+    # Compose layouts read top to bottom; splitting them for length hurts readability.
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    allowedFunctionsPerClass: 15
+    allowedFunctionsPerInterface: 15
+style:
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreEnums: true
+    ignoreRanges: true
+    excludes: ['**/test/**', '**/androidTest/**', '**/core/testing/**']
+  ReturnCount:
+    # Early returns for "nothing to do" keep the alarm path flat.
+    excludeGuardClauses: true
+    max: 3
+  StringShouldBeRawString:
+    excludes: ['**/test/**', '**/androidTest/**']
