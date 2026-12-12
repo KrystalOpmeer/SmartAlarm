@@ -1,0 +1,800 @@
+{
+  "version": 1,
+  "semantics": [
+    "An alarm has a wall-clock time (hour, minute; second 0) and a set of repeat days. An empty set means one-off.",
+    "nextOccurrence(now, zone) returns the earliest instant strictly after `now` at which the alarm rings, computed in `zone` (the device's current time zone).",
+    "Candidates are calendar dates in `zone`, starting with the local date of `now`. A one-off alarm accepts any date. A repeating alarm accepts dates whose ISO weekday is in the set. Each date yields at most one instant.",
+    "Gap (spring forward): if the wall time does not exist on that date, the alarm rings at the first valid local time after the gap, i.e. the instant the transition happens. It never rings later than that.",
+    "Overlap (fall back): if the wall time exists twice on that date, the alarm rings at the earlier instant only.",
+    "Instants are written in UTC as ISO-8601 with a trailing Z. Zones are IANA ids."
+  ],
+  "cases": [
+    {
+      "id": "basic-daily-tomorrow",
+      "description": "Daily 07:00, now 10:30 local: tomorrow",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-01-04T05:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-05T01:30:00Z",
+      "expectedLocal": "2027-01-05T07:00:00+05:30"
+    },
+    {
+      "id": "one-off-later-today",
+      "description": "One-off later the same day",
+      "alarm": {
+        "hour": 22,
+        "minute": 15,
+        "repeatDays": []
+      },
+      "now": "2027-01-04T05:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-04T16:45:00Z",
+      "expectedLocal": "2027-01-04T22:15:00+05:30"
+    },
+    {
+      "id": "one-off-passed",
+      "description": "One-off whose time passed today: tomorrow",
+      "alarm": {
+        "hour": 6,
+        "minute": 0,
+        "repeatDays": []
+      },
+      "now": "2027-01-04T05:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-05T00:30:00Z",
+      "expectedLocal": "2027-01-05T06:00:00+05:30"
+    },
+    {
+      "id": "equal-to-now",
+      "description": "Now equals the alarm instant: strictly after, so tomorrow",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-01-04T01:30:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-05T01:30:00Z",
+      "expectedLocal": "2027-01-05T07:00:00+05:30"
+    },
+    {
+      "id": "seconds-past-minute",
+      "description": "Now is 30 s past the alarm minute: tomorrow",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-01-04T01:30:30Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-05T01:30:00Z",
+      "expectedLocal": "2027-01-05T07:00:00+05:30"
+    },
+    {
+      "id": "one-second-before",
+      "description": "One second before the alarm: today",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-01-04T01:29:59Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-04T01:30:00Z",
+      "expectedLocal": "2027-01-04T07:00:00+05:30"
+    },
+    {
+      "id": "midnight-alarm-1s-before",
+      "description": "Alarm 00:00, now 23:59:59 local: in one second",
+      "alarm": {
+        "hour": 0,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-01-04T18:29:59Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-04T18:30:00Z",
+      "expectedLocal": "2027-01-05T00:00:00+05:30"
+    },
+    {
+      "id": "midnight-alarm-at-midnight",
+      "description": "Alarm 00:00, now exactly 00:00 local: next midnight",
+      "alarm": {
+        "hour": 0,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-01-04T18:30:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-05T18:30:00Z",
+      "expectedLocal": "2027-01-06T00:00:00+05:30"
+    },
+    {
+      "id": "late-alarm-from-midnight",
+      "description": "Alarm 23:59, now 00:00 local: same day",
+      "alarm": {
+        "hour": 23,
+        "minute": 59,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-01-04T18:30:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-05T18:29:00Z",
+      "expectedLocal": "2027-01-05T23:59:00+05:30"
+    },
+    {
+      "id": "weekly-same-day-passed",
+      "description": "Monday only, now Monday at the alarm time: next Monday",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON"
+        ]
+      },
+      "now": "2027-01-04T01:30:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-11T01:30:00Z",
+      "expectedLocal": "2027-01-11T07:00:00+05:30"
+    },
+    {
+      "id": "weekdays-from-friday",
+      "description": "Weekdays, now Friday evening: Monday",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI"
+        ]
+      },
+      "now": "2027-01-08T14:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-11T01:30:00Z",
+      "expectedLocal": "2027-01-11T07:00:00+05:30"
+    },
+    {
+      "id": "weekend-from-wednesday",
+      "description": "Weekend only, now Wednesday: Saturday",
+      "alarm": {
+        "hour": 9,
+        "minute": 30,
+        "repeatDays": [
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-01-06T05:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-01-09T04:00:00Z",
+      "expectedLocal": "2027-01-09T09:30:00+05:30"
+    },
+    {
+      "id": "ny-before-transition",
+      "description": "New York, 01:00 on spring-forward day, before the gap",
+      "alarm": {
+        "hour": 1,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-03-14T05:00:00Z",
+      "zone": "America/New_York",
+      "expected": "2027-03-14T06:00:00Z",
+      "expectedLocal": "2027-03-14T01:00:00-05:00"
+    },
+    {
+      "id": "ny-gap-0230",
+      "description": "New York, 02:30 does not exist on 14 Mar 2027: rings at 03:00 EDT",
+      "alarm": {
+        "hour": 2,
+        "minute": 30,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-03-14T05:00:00Z",
+      "zone": "America/New_York",
+      "expected": "2027-03-14T07:00:00Z",
+      "expectedLocal": "2027-03-14T03:00:00-04:00"
+    },
+    {
+      "id": "ny-gap-0200",
+      "description": "New York, 02:00 is the first missing minute: rings at 03:00 EDT",
+      "alarm": {
+        "hour": 2,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-03-14T05:00:00Z",
+      "zone": "America/New_York",
+      "expected": "2027-03-14T07:00:00Z",
+      "expectedLocal": "2027-03-14T03:00:00-04:00"
+    },
+    {
+      "id": "ny-gap-weekly-sunday",
+      "description": "New York, Sunday-only 02:45 in the gap",
+      "alarm": {
+        "hour": 2,
+        "minute": 45,
+        "repeatDays": [
+          "SUN"
+        ]
+      },
+      "now": "2027-03-10T12:00:00Z",
+      "zone": "America/New_York",
+      "expected": "2027-03-14T07:00:00Z",
+      "expectedLocal": "2027-03-14T03:00:00-04:00"
+    },
+    {
+      "id": "ny-after-gap-0300",
+      "description": "New York, 03:00 on spring-forward day exists (EDT)",
+      "alarm": {
+        "hour": 3,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-03-14T05:00:00Z",
+      "zone": "America/New_York",
+      "expected": "2027-03-14T07:00:00Z",
+      "expectedLocal": "2027-03-14T03:00:00-04:00"
+    },
+    {
+      "id": "ny-day-after-gap",
+      "description": "New York, day after spring forward is ordinary EDT",
+      "alarm": {
+        "hour": 2,
+        "minute": 30,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-03-14T12:00:00Z",
+      "zone": "America/New_York",
+      "expected": "2027-03-15T06:30:00Z",
+      "expectedLocal": "2027-03-15T02:30:00-04:00"
+    },
+    {
+      "id": "ny-overlap-first",
+      "description": "New York, 01:30 exists twice on 7 Nov 2027: rings at the first (EDT)",
+      "alarm": {
+        "hour": 1,
+        "minute": 30,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-11-07T04:00:00Z",
+      "zone": "America/New_York",
+      "expected": "2027-11-07T05:30:00Z",
+      "expectedLocal": "2027-11-07T01:30:00-04:00"
+    },
+    {
+      "id": "ny-overlap-no-second-ring",
+      "description": "New York, just after the first 01:30: next is tomorrow, not the second 01:30",
+      "alarm": {
+        "hour": 1,
+        "minute": 30,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-11-07T05:30:01Z",
+      "zone": "America/New_York",
+      "expected": "2027-11-08T06:30:00Z",
+      "expectedLocal": "2027-11-08T01:30:00-05:00"
+    },
+    {
+      "id": "london-gap",
+      "description": "London, 01:30 on 28 Mar 2027 is in the gap: rings at 02:00 BST",
+      "alarm": {
+        "hour": 1,
+        "minute": 30,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-03-27T22:00:00Z",
+      "zone": "Europe/London",
+      "expected": "2027-03-28T01:00:00Z",
+      "expectedLocal": "2027-03-28T02:00:00+01:00"
+    },
+    {
+      "id": "london-overlap",
+      "description": "London, 01:30 on 31 Oct 2027 exists twice: first (BST)",
+      "alarm": {
+        "hour": 1,
+        "minute": 30,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-10-30T22:00:00Z",
+      "zone": "Europe/London",
+      "expected": "2027-10-31T00:30:00Z",
+      "expectedLocal": "2027-10-31T01:30:00+01:00"
+    },
+    {
+      "id": "sydney-overlap",
+      "description": "Sydney, 02:30 on 4 Apr 2027 exists twice: first (AEDT)",
+      "alarm": {
+        "hour": 2,
+        "minute": 30,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-04-03T12:00:00Z",
+      "zone": "Australia/Sydney",
+      "expected": "2027-04-03T15:30:00Z",
+      "expectedLocal": "2027-04-04T02:30:00+11:00"
+    },
+    {
+      "id": "sydney-gap",
+      "description": "Sydney, 02:30 on 3 Oct 2027 is in the gap: rings at 03:00 AEDT",
+      "alarm": {
+        "hour": 2,
+        "minute": 30,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-10-02T12:00:00Z",
+      "zone": "Australia/Sydney",
+      "expected": "2027-10-02T16:00:00Z",
+      "expectedLocal": "2027-10-03T03:00:00+11:00"
+    },
+    {
+      "id": "lord-howe-30min-gap",
+      "description": "Lord Howe, 30-minute DST gap 02:00-02:30 on 3 Oct 2027",
+      "alarm": {
+        "hour": 2,
+        "minute": 15,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-10-02T12:00:00Z",
+      "zone": "Australia/Lord_Howe",
+      "expected": "2027-10-02T15:30:00Z",
+      "expectedLocal": "2027-10-03T02:30:00+11:00"
+    },
+    {
+      "id": "lord-howe-30min-overlap",
+      "description": "Lord Howe, 30-minute overlap 01:30-02:00 on 4 Apr 2027: first instant",
+      "alarm": {
+        "hour": 1,
+        "minute": 45,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-04-03T12:00:00Z",
+      "zone": "Australia/Lord_Howe",
+      "expected": "2027-04-03T14:45:00Z",
+      "expectedLocal": "2027-04-04T01:45:00+11:00"
+    },
+    {
+      "id": "santiago-midnight-gap",
+      "description": "Santiago, DST starts at midnight on 5 Sep 2027: 00:30 rings at 01:00",
+      "alarm": {
+        "hour": 0,
+        "minute": 30,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-09-04T12:00:00Z",
+      "zone": "America/Santiago",
+      "expected": "2027-09-05T04:00:00Z",
+      "expectedLocal": "2027-09-05T01:00:00-03:00"
+    },
+    {
+      "id": "santiago-midnight-alarm-gap",
+      "description": "Santiago, 00:00 does not exist on 5 Sep 2027",
+      "alarm": {
+        "hour": 0,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-09-04T12:00:00Z",
+      "zone": "America/Santiago",
+      "expected": "2027-09-05T04:00:00Z",
+      "expectedLocal": "2027-09-05T01:00:00-03:00"
+    },
+    {
+      "id": "leap-day-daily",
+      "description": "Daily alarm rings on 29 Feb 2028",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2028-02-28T18:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2028-02-29T01:30:00Z",
+      "expectedLocal": "2028-02-29T07:00:00+05:30"
+    },
+    {
+      "id": "leap-day-weekly",
+      "description": "Tuesday-only alarm, 29 Feb 2028 is a Tuesday",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "TUE"
+        ]
+      },
+      "now": "2028-02-28T05:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2028-02-29T01:30:00Z",
+      "expectedLocal": "2028-02-29T07:00:00+05:30"
+    },
+    {
+      "id": "non-leap-feb",
+      "description": "Daily alarm after 28 Feb 2027 goes to 1 Mar",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-02-28T18:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-03-01T01:30:00Z",
+      "expectedLocal": "2027-03-01T07:00:00+05:30"
+    },
+    {
+      "id": "year-end",
+      "description": "Daily 07:00 from New Year's Eve",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-12-31T18:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2028-01-01T01:30:00Z",
+      "expectedLocal": "2028-01-01T07:00:00+05:30"
+    },
+    {
+      "id": "tz-change-kolkata",
+      "description": "Same instant, device in Kolkata",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-06-01T00:00:00Z",
+      "zone": "Asia/Kolkata",
+      "expected": "2027-06-01T01:30:00Z",
+      "expectedLocal": "2027-06-01T07:00:00+05:30"
+    },
+    {
+      "id": "tz-change-los-angeles",
+      "description": "Same instant, device moved to Los Angeles",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-06-01T00:00:00Z",
+      "zone": "America/Los_Angeles",
+      "expected": "2027-06-01T14:00:00Z",
+      "expectedLocal": "2027-06-01T07:00:00-07:00"
+    },
+    {
+      "id": "tz-change-tokyo",
+      "description": "Same instant, device moved to Tokyo",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-06-01T00:00:00Z",
+      "zone": "Asia/Tokyo",
+      "expected": "2027-06-01T22:00:00Z",
+      "expectedLocal": "2027-06-02T07:00:00+09:00"
+    },
+    {
+      "id": "tz-change-weekday-shift-la",
+      "description": "Monday-only; Sunday evening in Los Angeles",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON"
+        ]
+      },
+      "now": "2027-06-07T01:00:00Z",
+      "zone": "America/Los_Angeles",
+      "expected": "2027-06-07T14:00:00Z",
+      "expectedLocal": "2027-06-07T07:00:00-07:00"
+    },
+    {
+      "id": "tz-change-weekday-shift-tokyo",
+      "description": "Monday-only; same instant is Monday 10:00 in Tokyo, so next Monday",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON"
+        ]
+      },
+      "now": "2027-06-07T01:00:00Z",
+      "zone": "Asia/Tokyo",
+      "expected": "2027-06-13T22:00:00Z",
+      "expectedLocal": "2027-06-14T07:00:00+09:00"
+    },
+    {
+      "id": "dateline-kiritimati",
+      "description": "UTC+14: 07:00 local",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-06-01T00:00:00Z",
+      "zone": "Pacific/Kiritimati",
+      "expected": "2027-06-01T17:00:00Z",
+      "expectedLocal": "2027-06-02T07:00:00+14:00"
+    },
+    {
+      "id": "dateline-pago-pago",
+      "description": "UTC-11: 07:00 local",
+      "alarm": {
+        "hour": 7,
+        "minute": 0,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-06-01T00:00:00Z",
+      "zone": "Pacific/Pago_Pago",
+      "expected": "2027-06-01T18:00:00Z",
+      "expectedLocal": "2027-06-01T07:00:00-11:00"
+    },
+    {
+      "id": "utc-zone",
+      "description": "UTC zone",
+      "alarm": {
+        "hour": 6,
+        "minute": 45,
+        "repeatDays": [
+          "MON",
+          "TUE",
+          "WED",
+          "THU",
+          "FRI",
+          "SAT",
+          "SUN"
+        ]
+      },
+      "now": "2027-06-01T06:45:00Z",
+      "zone": "UTC",
+      "expected": "2027-06-02T06:45:00Z",
+      "expectedLocal": "2027-06-02T06:45:00+00:00"
+    }
+  ]
+}
