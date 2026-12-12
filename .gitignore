@@ -1,0 +1,19 @@
+# Build output and IDE state
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+captures/
+.cxx/
+
+# Machine-specific
+local.properties
+
+# Signing material stays with humans (rule 10)
+*.jks
+*.keystore
+keystore.properties
+
+# Python
+__pycache__/
